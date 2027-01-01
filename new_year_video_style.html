@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#020403">
+<title>Для тебя ❤️</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:#020403;color:#fff;font-family:Georgia,"Times New Roman",serif}
+body{min-height:100svh;display:grid;place-items:center;overflow:hidden}
+main{width:min(100vw,520px);height:100svh;max-height:980px;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom)}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#caption{position:absolute;z-index:2;top:8.5%;left:0;width:100%;text-align:center;color:#fff2d6;font-size:clamp(17px,4.6vw,23px);letter-spacing:.08em;text-shadow:0 0 12px #fff}
+#message{position:absolute;z-index:2;bottom:10%;left:5%;width:90%;text-align:center;color:#ffe0a0;font-size:clamp(16px,4.3vw,23px);font-weight:bold;line-height:1.55;text-shadow:0 0 7px #ffc45b,0 0 20px #ff8a24;opacity:0;transform:translateY(8px);transition:opacity 1.4s,transform 1.4s}
+#message.show{opacity:1;transform:translateY(0)}
+#replay{position:absolute;z-index:3;bottom:2.5%;left:50%;transform:translateX(-50%);border:1px solid rgba(255,205,100,.5);border-radius:30px;padding:10px 18px;background:rgba(8,12,9,.8);color:#ffe2a1;font-size:14px}
+</style>
+</head>
+<body>
+<main>
+<canvas id="c" width="700" height="1100"></canvas>
+<div id="caption">для тебя</div>
+<div id="message">С Новым годом, маленькая ❤️<br>Следующую ёлку уже вместе наряжать будем)</div>
+<button id="replay">Посмотреть ещё раз ✨</button>
+</main>
+<script>
+const canvas=document.getElementById('c'),ctx=canvas.getContext('2d');
+const W=700,H=1100,cx=350,cy=520;
+const msg=document.getElementById('message');
+let start=0,raf=0;
+let seed=92841;
+function rand(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
+const stars=Array.from({length:145},()=>({x:rand()*W,y:rand()*H,r:.5+rand()*1.7,p:rand()*6.28}));
+function heartPts(){
+ let a=[];
+ for(let i=0;i<1800;i++){
+  let t=rand()*Math.PI*2;
+  let x=16*Math.pow(Math.sin(t),3);
+  let y=13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t);
+  let f=.82+rand()*.28;
+  a.push({x:cx+x*8.2*f,y:cy-90-y*8.2*f});
+ }
+ return a;
+}
+function treePts(){
+ let a=[];
+ // Layered triangular silhouette made of dense glowing points and branch-like sprays
+ for(let i=0;i<3300;i++){
+  let y=320+rand()*470, u=(y-320)/470;
+  let half=18+u*205;
+  let x=cx+(rand()*2-1)*half;
+  if(rand()<.18) x=cx+(rand()*2-1)*half*.78;
+  a.push({x,y});
+ }
+ // horizontal irregular branch tips
+ for(let j=0;j<12;j++){
+  let y=350+j*36, half=24+j*16;
+  for(let k=0;k<75;k++){
+   let side=rand()<.5?-1:1, d=rand()*half;
+   a.push({x:cx+side*d,y:y+(rand()-.5)*16});
+  }
+ }
+ return a;
+}
+const hp=heartPts(),tp=treePts();
+function mix(a,b,t){return a+(b-a)*t}
+function ease(t){return t<0?0:t>1?1:t*t*(3-2*t)}
+function glowDot(x,y,r,color,alpha=1,blur=8){
+ ctx.globalAlpha=alpha;ctx.shadowColor=color;ctx.shadowBlur=blur;ctx.fillStyle=color;
+ ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.globalAlpha=1;
+}
+function draw(now){
+ const t=(now-start)/1000;
+ ctx.clearRect(0,0,W,H);
+ // night sky
+ for(const s of stars){let a=.25+.55*(.5+.5*Math.sin(t*1.7+s.p));glowDot(s.x,s.y,s.r,'#b9d8c6',a,4)}
+ const transform=ease((t-3.1)/3.2);
+ const heartFade=1-ease((t-3.0)/1.2);
+ // Heart to tree: same sparkling particles travel from heart silhouette to tree silhouette
+ if(t<7.0){
+  for(let i=0;i<hp.length;i++){
+   let h=hp[i],q=tp[i%tp.length],x=mix(h.x,q.x,transform),y=mix(h.y,q.y,transform);
+   let tw=.65+.35*Math.sin(t*5+i*.17);
+   let col=(i%7===0)?'#ffd978':(i%4===0?'#7ce7ba':'#28c98b');
+   glowDot(x,y,1.05+(i%5)*.24,col,tw*(t<3?1:Math.max(.15,heartFade)),8);
+  }
+  if(t<3.1){
+   // warm pink heart outline accent
+   ctx.save();ctx.globalAlpha=.6;ctx.strokeStyle='#ff4c9a';ctx.lineWidth=1.2;ctx.shadowColor='#ff2e82';ctx.shadowBlur=18;
+   ctx.beginPath();for(let i=0;i<=120;i++){let a=i/120*Math.PI*2,x=16*Math.pow(Math.sin(a),3),y=13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a);let px=cx+x*8.2,py=cy-90-y*8.2;i?ctx.lineTo(px,py):ctx.moveTo(px,py)}ctx.stroke();ctx.restore();
+  }
+ }
+ // Tree remains as shimmering particles
+ if(t>=5.2){
+  let a=ease((t-5.2)/1.1);
+  for(let i=0;i<tp.length;i++){
+   let p=tp[i],tw=.55+.45*Math.sin(t*3.1+i*.11);
+   glowDot(p.x,p.y,1.15+(i%4)*.28,i%9===0?'#ffe39a':'#39d99a',a*tw,7);
+  }
+  // trunk
+  for(let i=0;i<100;i++){let x=cx+(rand()-.5)*26,y=790+rand()*65;glowDot(x,y,1.4,'#b77942',.8,4)}
+ }
+ // gold spiral draws itself around the tree
+ if(t>=7.0){
+  let progress=ease((t-7)/4.2),end=Math.floor(progress*430);
+  ctx.save();ctx.lineWidth=2.7;ctx.lineCap='round';
+  for(let i=1;i<end;i++){
+   let u=i/430,ang=u*Math.PI*8.6,rad=12+u*205;
+   let x=cx+Math.sin(ang)*rad,y=355+u*420;
+   let u0=(i-1)/430,a0=u0*Math.PI*8.6,r0=12+u0*205;
+   let x0=cx+Math.sin(a0)*r0,y0=355+u0*420;
+   ctx.strokeStyle=`rgba(255,${190+Math.floor(45*Math.sin(u*10))},65,.96)`;
+   ctx.shadowColor='#ffc64c';ctx.shadowBlur=13;ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x,y);ctx.stroke();
+   if(i%13===0)glowDot(x,y,2.4,'#fff0a0',1,14);
+  }
+  ctx.restore();
+ }
+ // Star at the top, then morphs into a red heart
+ if(t>=10.8&&t<13.2){
+  let p=ease((t-10.8)/2.0),r=24+14*Math.sin(Math.min(1,(t-10.8)/.5)*Math.PI);
+  if(t<12.2){
+   ctx.save();ctx.translate(cx,300);ctx.rotate(-Math.PI/2);
+   ctx.beginPath();for(let i=0;i<10;i++){let a=i*Math.PI/5,rr=i%2?r*.42:r;let x=Math.cos(a)*rr,y=Math.sin(a)*rr;i?ctx.lineTo(x,y):ctx.moveTo(x,y)}
+   ctx.closePath();ctx.fillStyle='#ffe18a';ctx.shadowColor='#ffbd36';ctx.shadowBlur=34;ctx.fill();ctx.restore();
+  }
+  if(t>=12.0){
+   let a=ease((t-12)/1.0);ctx.save();ctx.globalAlpha=a;ctx.translate(cx,302);ctx.scale(.46,.46);
+   ctx.beginPath();ctx.moveTo(0,35);ctx.bezierCurveTo(-100,-45,-72,-125,0,-68);ctx.bezierCurveTo(72,-125,100,-45,0,35);
+   ctx.fillStyle='#ff315d';ctx.shadowColor='#ff174d';ctx.shadowBlur=30;ctx.fill();ctx.restore();
+  }
+ }
+ // red heart remains above tree
+ if(t>=13.0){
+  ctx.save();ctx.translate(cx,300);ctx.scale(.42,.42);ctx.beginPath();ctx.moveTo(0,35);ctx.bezierCurveTo(-100,-45,-72,-125,0,-68);ctx.bezierCurveTo(72,-125,100,-45,0,35);ctx.fillStyle='#ff315d';ctx.shadowColor='#ff174d';ctx.shadowBlur=30;ctx.fill();ctx.restore();
+ }
+ if(t>=14.0)msg.classList.add('show');else msg.classList.remove('show');
+ if(t<19)raf=requestAnimationFrame(draw);
+}
+function replay(){cancelAnimationFrame(raf);seed=92841;msg.classList.remove('show');start=performance.now();raf=requestAnimationFrame(draw)}
+document.getElementById('replay').addEventListener('click',replay);
+replay();
+</script>
+</main>
+</body>
+</html>
