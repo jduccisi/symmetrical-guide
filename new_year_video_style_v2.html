@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Для тебя ❤️</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}
+body{display:flex;align-items:center;justify-content:center}
+#stage{position:relative;width:min(100vw,56.2vh);height:min(100vh,177.9vw);aspect-ratio:480/854;background:#000;overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+.top{position:absolute;top:6.2%;width:100%;text-align:center;color:#ddd5c7;font:500 clamp(7px,1.8vh,10px) Georgia,serif;letter-spacing:.04em;opacity:.85}
+.final{position:absolute;left:8%;width:84%;top:75.5%;text-align:center;color:#f0d7ae;font: bold clamp(8px,2.05vh,12px)/1.55 Georgia,serif;letter-spacing:.015em;text-shadow:0 0 5px #dcae65,0 0 12px rgba(255,191,91,.38);opacity:0;transition:opacity 1.1s}
+.final.visible{opacity:1}
+#stage:active{cursor:pointer}
+</style>
+</head>
+<body>
+<div id="stage" aria-label="Новогодняя анимация">
+<canvas id="art" width="480" height="854"></canvas>
+<div class="top">для тебя</div>
+<div class="final" id="final">с новым годом, маленькая ❤️<br>следующую ёлку уже вместе<br>наряжать будем)</div>
+</div>
+<script>
+(()=>{
+const c=document.getElementById('art'),g=c.getContext('2d'),msg=document.getElementById('final');
+const W=480,H=854,CX=240;
+let start=0,raf=0,seed=81723;
+const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
+const clamp=v=>Math.max(0,Math.min(1,v));
+const ease=v=>{v=clamp(v);return v*v*(3-2*v)};
+function heartPoint(){
+ const a=random()*Math.PI*2;
+ const x=16*Math.pow(Math.sin(a),3);
+ const y=13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a);
+ const scale=1.0+random()*.13;
+ return {x:CX+x*3.35*scale,y:310-y*3.35*scale};
+}
+function treePoint(){
+ // Fine, irregular branches: a triangular evergreen with distinct tiered boughs
+ const tier=Math.floor(random()*7), yy=295+tier*48+random()*48;
+ const half=13+tier*22+(yy-(295+tier*48))*.25;
+ const side=random()<.5?-1:1;
+ const xx=CX+side*random()*half;
+ return {x:xx,y:yy+(random()-.5)*8};
+}
+const N=2700,particles=Array.from({length:N},()=>({h:heartPoint(),t:treePoint(),phase:random()*6.28,size:.45+random()*1.1,kind:random()}));
+const sky=Array.from({length:90},()=>({x:random()*W,y:random()*H,r:.35+random()*.65,p:random()*6.28}));
+function dot(x,y,r,color,alpha,blur){
+ g.globalAlpha=alpha;g.fillStyle=color;g.shadowColor=color;g.shadowBlur=blur;
+ g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill();g.shadowBlur=0;g.globalAlpha=1;
+}
+function drawHeart(x,y,s,alpha=1){
+ g.save();g.translate(x,y);g.scale(s,s);g.globalAlpha=alpha;
+ g.beginPath();g.moveTo(0,12);g.bezierCurveTo(-34,-12,-28,-39,0,-23);g.bezierCurveTo(28,-39,34,-12,0,12);
+ g.fillStyle='#ff174d';g.shadowColor='#ff174d';g.shadowBlur=20;g.fill();g.restore();
+}
+function star(x,y,r,alpha=1){
+ g.save();g.translate(x,y);g.globalAlpha=alpha;g.rotate(-Math.PI/2);
+ g.beginPath();for(let i=0;i<10;i++){let a=i*Math.PI/5,rr=i%2?r*.43:r,px=Math.cos(a)*rr,py=Math.sin(a)*rr;i?g.lineTo(px,py):g.moveTo(px,py)}
+ g.closePath();g.fillStyle='#ffe9a1';g.shadowColor='#ffd15a';g.shadowBlur=22;g.fill();g.restore();
+}
+function spiral(progress,t){
+ const total=430,limit=Math.floor(total*progress);
+ g.save();g.lineCap='round';
+ for(let i=1;i<=limit;i++){
+  const u=i/total,ang=u*Math.PI*8.15,rad=5+u*177;
+  const x=CX+Math.sin(ang)*rad,y=296+u*430;
+  const u0=(i-1)/total,a0=u0*Math.PI*8.15,r0=5+u0*177;
+  g.beginPath();g.moveTo(CX+Math.sin(a0)*r0,296+u0*430);g.lineTo(x,y);
+  g.strokeStyle=`rgba(255,${190+Math.floor(45*Math.sin(u*11))},65,.96)`;
+  g.lineWidth=1.6;g.shadowColor='#ffc64c';g.shadowBlur=7;g.stroke();
+  if(i%11===0)dot(x,y,1.25,'#fff0a0',.95,9);
+ }
+ g.restore();
+}
+function frame(now){
+ const t=(now-start)/1000;
+ g.clearRect(0,0,W,H);g.fillStyle='#000';g.fillRect(0,0,W,H);
+ sky.forEach(s=>dot(s.x,s.y,s.r,'#c7d8d1',.18+.45*(.5+.5*Math.sin(t*1.6+s.p)),2));
+ // Heart forms from emerald particles, then gently opens into the tree silhouette.
+ const morph=ease((t-1.55)/2.0);
+ const showHeart=1-ease((t-1.7)/1.2);
+ if(t>=.7&&t<5.4){
+  particles.forEach((p,i)=>{
+   const x=p.h.x+(p.t.x-p.h.x)*morph,y=p.h.y+(p.t.y-p.h.y)*morph;
+   const tw=.55+.45*Math.sin(t*5+p.phase);
+   const col=p.kind>.91?'#f6d77b':(p.kind>.72?'#9bd8c0':'#36b99a');
+   dot(x,y,p.size, col,tw*(t<2.8?1:.9),3.8);
+  });
+  // subtle pink particle heart edge during the first beat
+  if(t<2.15){
+   g.save();g.globalAlpha=.35*(1-ease((t-1.6)/.55));g.strokeStyle='#ff477d';g.lineWidth=1;
+   g.shadowColor='#ff477d';g.shadowBlur=10;g.beginPath();
+   for(let i=0;i<=100;i++){let a=i/100*Math.PI*2,x=16*Math.pow(Math.sin(a),3),y=13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a);i?g.lineTo(CX+x*3.35,310-y*3.35):g.moveTo(CX+x*3.35,310-y*3.35)}
+   g.stroke();g.restore();
+  }
+ }
+ // Tree's shimmering branches settle and twinkle.
+ if(t>=3.2){
+  const a=ease((t-3.2)/1.1);
+  particles.forEach((p,i)=>{const tw=.48+.52*Math.sin(t*3+p.phase);dot(p.t.x,p.t.y,p.size*.9,p.kind>.9?'#f4df9a':'#43bda0',a*tw,3.5)});
+ }
+ // Small brown trunk, built from warm sparks.
+ if(t>=4.0){
+  for(let i=0;i<105;i++){let y=735+((i*37)%85),x=CX+Math.sin(i*12.7)*6;dot(x,y,1.05,'#a87548',.65,2)}
+ }
+ // Gold ribbon winds upward around the tree, drawing from its bottom to the tip.
+ if(t>=5.6)spiral(ease((t-5.6)/2.55),t);
+ // The bright star appears, then shrinks and becomes the red heart.
+ if(t>=8.05&&t<12.2){
+  const p=ease((t-8.05)/1.05);
+  star(CX,286,10+7*p,1);
+ }
+ if(t>=11.4&&t<13.25){
+  const k=ease((t-11.4)/1.25);
+  star(CX,286,17*(1-k),1-k);
+  drawHeart(CX,284,.38*k,1);
+ }
+ if(t>=12.65)drawHeart(CX,284,.38,1);
+ if(t>=13.25)msg.classList.add('visible');else msg.classList.remove('visible');
+ if(t<18.9)raf=requestAnimationFrame(frame);
+}
+function replay(){cancelAnimationFrame(raf);seed=81723;msg.classList.remove('visible');start=performance.now();raf=requestAnimationFrame(frame)}
+document.getElementById('stage').addEventListener('click',replay);
+replay();
+})();
+</script>
+</body></html>
