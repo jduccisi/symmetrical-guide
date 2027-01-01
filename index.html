@@ -70,50 +70,50 @@
   const hue = new Float32Array(N);
   const speed = new Float32Array(N);
 
+  // fixed seed-like values (deterministic)
   for (let i = 0; i < N; i++) {
-    px[i] = (Math.random() - 0.5) * W * 2.4;
-    py[i] = (Math.random() - 0.5) * H * 2.4;
+    const f = i / N;
+    px[i] = Math.sin(f * 47.1) * W * 1.1;
+    py[i] = Math.cos(f * 31.7) * H * 1.1;
     tx[i] = px[i];
     ty[i] = py[i];
-    size[i] = 1.05 + Math.random() * 2.1;
+    size[i] = 1.1 + (i % 7) * 0.28;
     alpha[i] = 0;
     tAlpha[i] = 0;
     hue[i] = 120;
-    speed[i] = 0.016 + Math.random() * 0.018;
+    speed[i] = 0.017 + (i % 5) * 0.0035;
   }
 
-  // ========== PERFECT HEART ==========
+  // ========== STABLE PERFECT HEART ==========
   function setHeart(scale = 1, yOff = 0) {
     for (let i = 0; i < N; i++) {
-      // Better distribution: parametric + controlled radius
       const t = (i / N) * Math.PI * 2;
-      // slight noise for organic but keep shape clean
-      const noise = (Math.random() - 0.5) * 0.08;
-      const r = 0.15 + Math.pow(Math.random(), 0.7) * 0.85;
+      // deterministic radius layers for clean fill
+      const ring = (i % 8) / 7;          // 0..1
+      const r = 0.18 + ring * 0.82;
 
-      const x = 16 * Math.pow(Math.sin(t + noise), 3);
-      const y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+      const x = 16 * Math.pow(Math.sin(t), 3);
+      const y = -(13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t));
 
       tx[i] = x * scale * 9.0 * r;
       ty[i] = y * scale * 9.0 * r + yOff;
 
-      hue[i] = 340 + Math.random() * 18;
-      tAlpha[i] = 0.6 + Math.random() * 0.4;
-      size[i] = 1.15 + Math.random() * 2.1;
+      hue[i] = 342 + (i % 12);
+      tAlpha[i] = 0.65 + (i % 5) * 0.07;
+      size[i] = 1.2 + (i % 6) * 0.28;
     }
   }
 
-  // ========== PERFECT TREE ==========
-  function setTree(scale = 1, yOff = 15) {
-    // Classic Christmas tree layers (triangle stack)
+  // ========== STABLE PERFECT TREE ==========
+  function setTree(scale = 1, yOff = 12) {
     const layers = [
-      { y: -175, w: 55,  h: 38 },
-      { y: -140, w: 85,  h: 40 },
-      { y: -100, w: 115, h: 42 },
-      { y: -58,  w: 145, h: 44 },
-      { y: -14,  w: 175, h: 46 },
-      { y:  32,  w: 200, h: 48 },
-      { y:  78,  w: 220, h: 42 }
+      { y: -175, w: 52,  h: 36 },
+      { y: -142, w: 82,  h: 38 },
+      { y: -104, w: 112, h: 40 },
+      { y: -62,  w: 142, h: 42 },
+      { y: -18,  w: 170, h: 44 },
+      { y:  28,  w: 195, h: 46 },
+      { y:  74,  w: 215, h: 40 }
     ];
 
     let idx = 0;
@@ -127,38 +127,40 @@
         const i = idx++;
         if (i >= N) break;
 
-        // triangular distribution inside layer
-        const t = Math.random();
-        const side = (Math.random() - 0.5) * 2; // -1 to 1
-        const widthAtHeight = layer.w * (0.15 + t * 0.85);
+        // deterministic triangular fill
+        const t = j / count;                    // 0..1 height inside layer
+        const side = ((j % 2) * 2 - 1);         // alternate left/right
+        const spread = (j % 17) / 16;           // 0..1 across width
+        const widthAtHeight = layer.w * (0.12 + t * 0.88);
 
-        tx[i] = side * widthAtHeight * 0.5 * scale;
-        ty[i] = (layer.y + t * layer.h + (Math.random() - 0.5) * 8) * scale + yOff;
+        tx[i] = side * spread * widthAtHeight * 0.5 * scale;
+        ty[i] = (layer.y + t * layer.h) * scale + yOff;
 
-        hue[i] = 95 + Math.random() * 45;
-        tAlpha[i] = 0.5 + Math.random() * 0.5;
-        size[i] = 1.1 + Math.random() * 2.2;
+        hue[i] = 95 + (j % 40);
+        tAlpha[i] = 0.55 + (j % 5) * 0.08;
+        size[i] = 1.15 + (j % 6) * 0.26;
       }
     }
   }
 
-  // ========== SMALL TOP HEART ==========
+  // ========== STABLE TOP HEART ==========
   function setTopHeart() {
     const count = 220;
     for (let i = 0; i < count; i++) {
       const t = (i / count) * Math.PI * 2;
-      const r = 0.2 + Math.pow(Math.random(), 0.65) * 0.8;
+      const ring = (i % 6) / 5;
+      const r = 0.25 + ring * 0.75;
 
       const x = 16 * Math.pow(Math.sin(t), 3);
-      const y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+      const y = -(13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t));
 
-      tx[i] = x * 2.25 * r;
-      ty[i] = y * 2.25 * r - 210;
+      tx[i] = x * 2.2 * r;
+      ty[i] = y * 2.2 * r - 210;
 
-      hue[i] = 352 + Math.random() * 10;
-      tAlpha[i] = 0.9 + Math.random() * 0.1;
-      size[i] = 1.45 + Math.random() * 1.25;
-      speed[i] = 0.028 + Math.random() * 0.018;
+      hue[i] = 350 + (i % 8);
+      tAlpha[i] = 0.92;
+      size[i] = 1.5 + (i % 5) * 0.22;
+      speed[i] = 0.03 + (i % 4) * 0.004;
     }
   }
 
@@ -244,7 +246,7 @@
       ctx.arc(x, y, s, 0, 6.2832);
       ctx.fill();
 
-      if ((i & 5) === 0) {
+      if ((i % 6) === 0) {
         ctx.globalAlpha = a * 0.14;
         ctx.beginPath();
         ctx.arc(x, y, s * 2.4, 0, 6.2832);
